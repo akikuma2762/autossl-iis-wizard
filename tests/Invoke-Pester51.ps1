@@ -9,5 +9,21 @@ if (-not (Get-Module -ListAvailable -Name Pester | Where-Object { $_.Version -ge
     Install-Module Pester -MinimumVersion 5.0.0 -MaximumVersion 5.99.99 -Force -Scope CurrentUser -SkipPublisherCheck -AllowClobber
 }
 Import-Module Pester -MinimumVersion 5.0.0 -MaximumVersion 5.99.99 -Force
-$res = Invoke-Pester -Path $Path -Output Detailed -PassThru
+
+$res = $null
+try {
+    $res = Invoke-Pester -Path $Path -Output Detailed -PassThru
+} catch {
+    Write-Host "Invoke-Pester 發生例外: $_"
+    exit 1
+}
+
+# Invoke-Pester 在找不到任何測試檔時會回傳 $null,不會拋出可攔截的例外;
+# 若沿用 [int]$res.FailedCount 會變成 0,造成「沒有測試=成功」的假訊號。
+# 因此把「沒有結果」與「TotalCount=0」都明確視為失敗。
+if (-not $res -or $res.TotalCount -eq 0) {
+    Write-Host "找不到任何測試檔案(Path: $Path),視為失敗。"
+    exit 1
+}
+
 exit ([int]$res.FailedCount)
