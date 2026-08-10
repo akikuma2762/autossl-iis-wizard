@@ -1,0 +1,19 @@
+# Build / bundled artifacts
+/engine/
+/dist/
+/Output/
+*.exe
+!setup-placeholder
+*.log
+
+# win-acme downloaded package
+tools/win-acme*.zip
+tools/win-acme/
+
+# Inno Setup output
+installer/Output/
+
+# Temp / test artifacts
+tests/tmp/
+*.pfx
+*.cer
