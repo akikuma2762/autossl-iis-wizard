@@ -1,17 +1,16 @@
 ﻿$ErrorActionPreference = 'Stop'
+$isccPaths = @(
+    "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe",
+    "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+    "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+)
 $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
+if (-not $iscc) { $iscc = $isccPaths | Where-Object { Test-Path $_ } | Select-Object -First 1 }
 if (-not $iscc) {
-    foreach ($p in @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe","$env:ProgramFiles\Inno Setup 6\ISCC.exe")) {
-        if (Test-Path $p) { $iscc = $p; break }
-    }
+    winget install --id JRSoftware.InnoSetup -e --silent --accept-package-agreements --accept-source-agreements | Out-Null
+    $iscc = $isccPaths | Where-Object { Test-Path $_ } | Select-Object -First 1
 }
-if (-not $iscc) {
-    $url = 'https://jrsoftware.org/download.php/is.exe'
-    $exe = Join-Path $env:TEMP 'innosetup.exe'
-    Invoke-WebRequest $url -OutFile $exe -UseBasicParsing
-    Start-Process $exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
-    $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-}
+if (-not $iscc) { throw '找不到也無法安裝 Inno Setup(ISCC.exe)。請先手動安裝 Inno Setup 6。' }
 if (-not (Test-Path (Join-Path $PSScriptRoot '..\engine\wacs.exe'))) {
     throw '缺少 engine\wacs.exe,請先執行 tools\Get-WinAcme.ps1。'
 }

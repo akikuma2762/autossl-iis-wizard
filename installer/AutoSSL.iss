@@ -8,9 +8,8 @@ OutputDir=Output
 OutputBaseFilename=AutoSSL-Setup
 Compression=lzma2
 SolidCompression=yes
-ArchitecturesInstallIn64BitMode=x64
+ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin
-RequestExecutionLevel=admin
 
 [Files]
 Source: "..\src\*";    DestDir: "{app}"; Flags: recursesubdirs ignoreversion
