@@ -17,22 +17,27 @@
 - **引擎**：win-acme(Apache-2.0,可散布);預設 **HTTP-01** 驗證;`--installation iis --store certificatestore`。
 - **交付語言**：所有使用者可見文字與文件用**繁體中文**。
 - **測試模式**:本機測試一律用 `-Mock`(自簽憑證),不對真實 Let's Encrypt 簽發。
-- **測試前置**:測試需**系統管理員**權限且本機 IIS(W3SVC)執行中。
+- **測試執行環境**:所有測試在 **Windows PowerShell 5.1**(`powershell.exe`)執行,非 PS7(WebAdministration 僅 5.1 可用)。執行器 `tests\Invoke-Pester51.ps1` 會在 PS7 下自我轉呼 5.1。
+- **測試提權對應**:**不需提權**的測試(`AutoSSL.Common.Tests.ps1`、`AutoSSL.Engine.Args.Tests.ps1`、`Get-WinAcme.Tests.ps1`、`AutoSSL.Wizard.Xaml.Tests.ps1`)用 `Invoke-Pester51.ps1`;**需提權**的測試(`AutoSSL.Iis*.Tests.ps1`、`AutoSSL.Engine.Mock.Tests.ps1`、精靈模擬冒煙、安裝包靜默安裝冒煙)用 `Run-Tests-Elevated.ps1`(會跳 UAC,由使用者核准)。
 - **範圍外(不得實作)**:DNS-01、萬用字元、非 IIS、商業/內部 CA、集中管理儀表板。
 
 ---
 
-### Task 0: 測試骨架與環境檢查
+### Task 0: 測試骨架與(自提權)執行器
 
-建立 Pester 測試執行器與共用測試前置,確認 Pester v5、系統管理員、IIS 就緒。
+建立 Pester v5 測試執行器、共用前置檢查、以及**自提權測試器**。環境事實(重要):此開發機的預設殼是 **PowerShell 7**,但 `WebAdministration` 只在 **Windows PowerShell 5.1** 可用,且建站台/憑證/排程需**系統管理員**。因此:(a)所有測試一律在 `powershell.exe`(5.1)執行,執行器偵測到 PS7 會自我轉呼 5.1;(b)需提權的測試透過 `Run-Tests-Elevated.ps1` 以 UAC 提權執行,結果寫檔供讀取;(c)Pester v5 以 `-Scope CurrentUser` 安裝(免管理員)。
 
 **Files:**
 - Create: `tests/_TestPrereqs.ps1`
-- Create: `tests/Run-Tests.ps1`
+- Create: `tests/Invoke-Pester51.ps1`(在 PS5.1 安裝並執行 Pester v5;不需 admin)
+- Create: `tests/Run-Tests-Elevated.ps1`(自提權 UAC,跑需要 admin 的測試,結果寫 `tests/_elevated-results.txt`)
 - Create: `tests/Smoke.Tests.ps1`
 
 **Interfaces:**
-- Produces: `Assert-TestPrereqs`(丟出例外若非管理員或無 IIS);`Run-Tests.ps1`(執行 `tests\*.Tests.ps1`)。
+- Produces:
+  - `Assert-TestPrereqs`(丟出例外若非管理員或無 IIS)。
+  - `Invoke-Pester51.ps1 -Path <p>`：確保在 PS5.1、安裝並用 Pester v5 執行 `<p>`;`exit` = 失敗數。**不需提權**的測試用它。
+  - `Run-Tests-Elevated.ps1 -Path <p>`：未提權時以 `Start-Process -Verb RunAs -Wait` 自我提權(UAC 彈窗),提權後呼叫 `Invoke-Pester51.ps1`,輸出經 `Start-Transcript` 寫入 `tests/_elevated-results.txt`,父行程讀回並回傳 exit code。**需提權**的測試用它。
 
 - [ ] **Step 1: 寫前置檢查腳本**
 
@@ -50,40 +55,80 @@ function Assert-TestPrereqs {
 }
 ```
 
-- [ ] **Step 2: 寫測試執行器**
+- [ ] **Step 2: 寫 Pester v5 執行器(PS5.1 自我轉呼)**
 
-`tests/Run-Tests.ps1`:
+`tests/Invoke-Pester51.ps1`:
 ```powershell
 param([string]$Path = "$PSScriptRoot")
-if (-not (Get-Module -ListAvailable -Name Pester | Where-Object Version -ge '5.0.0')) {
-    Install-Module Pester -MinimumVersion 5.0.0 -Force -Scope CurrentUser -SkipPublisherCheck
+# WebAdministration 只在 Windows PowerShell 5.1 可用;若在 PS7 執行則轉呼 5.1
+if ($PSVersionTable.PSVersion.Major -ge 6) {
+    $ps = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+    & $ps -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath -Path $Path
+    exit $LASTEXITCODE
+}
+if (-not (Get-Module -ListAvailable -Name Pester | Where-Object { $_.Version -ge [version]'5.0.0' })) {
+    Install-Module Pester -MinimumVersion 5.0.0 -Force -Scope CurrentUser -SkipPublisherCheck -AllowClobber
 }
 Import-Module Pester -MinimumVersion 5.0.0 -Force
-. "$PSScriptRoot\_TestPrereqs.ps1"
-Assert-TestPrereqs
-Invoke-Pester -Path $Path -Output Detailed
+$res = Invoke-Pester -Path $Path -Output Detailed -PassThru
+exit ([int]$res.FailedCount)
 ```
 
-- [ ] **Step 3: 寫冒煙測試**
+- [ ] **Step 3: 寫自提權執行器**
+
+`tests/Run-Tests-Elevated.ps1`:
+```powershell
+param([string]$Path = "$PSScriptRoot")
+$results = Join-Path $PSScriptRoot '_elevated-results.txt'
+$ps = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+$isAdmin = ([Security.Principal.WindowsPrincipal] `
+    [Security.Principal.WindowsIdentity]::GetCurrent()
+).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+
+if (-not $isAdmin) {
+    if (Test-Path $results) { Remove-Item $results -Force }
+    $p = Start-Process -FilePath $ps -Verb RunAs -Wait -PassThru -ArgumentList @(
+        '-NoProfile','-ExecutionPolicy','Bypass','-File',"`"$PSCommandPath`"",'-Path',"`"$Path`"")
+    Write-Host "== 提權測試輸出 ($results) =="
+    if (Test-Path $results) { Get-Content $results }
+    exit $p.ExitCode
+}
+
+# 已提權分支
+Start-Transcript -Path $results -Force | Out-Null
+$code = 1
+try {
+    . "$PSScriptRoot\_TestPrereqs.ps1"
+    Assert-TestPrereqs
+    & "$PSScriptRoot\Invoke-Pester51.ps1" -Path $Path
+    $code = $LASTEXITCODE
+} finally { Stop-Transcript | Out-Null }
+exit $code
+```
+> 提權分支被 `powershell.exe`(5.1)以 `-File` 重新啟動,故 `Invoke-Pester51.ps1` 內不會再轉殼。UAC 彈窗由使用者核准。
+
+- [ ] **Step 4: 寫冒煙測試**
 
 `tests/Smoke.Tests.ps1`:
 ```powershell
 Describe 'Smoke' {
-    It 'Pester v5 可用' { (Get-Module Pester).Version -ge [version]'5.0.0' | Should -BeTrue }
+    It 'Pester v5 可用' { (Get-Module Pester | Sort-Object Version -Descending | Select-Object -First 1).Version -ge [version]'5.0.0' | Should -BeTrue }
     It 'IIS 執行中' { (Get-Service W3SVC).Status | Should -Be 'Running' }
+    It 'WebAdministration 於 PS5.1 可用' { Get-Module -ListAvailable -Name WebAdministration | Should -Not -BeNullOrEmpty }
 }
 ```
 
-- [ ] **Step 4: 執行,確認通過**
+- [ ] **Step 5: 執行,確認通過**
 
-Run(**系統管理員** PowerShell): `powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\Run-Tests.ps1`
-Expected: Smoke 2 項 PASS。
+- 不需提權的自我檢查(Pester 安裝、轉殼):`pwsh` 或 `powershell.exe -File tests\Invoke-Pester51.ps1 -Path tests\Smoke.Tests.ps1`(其中「IIS 執行中」讀取服務狀態不需提權;若 `Get-Service` 因權限受限,改由下行提權執行)。
+- 提權完整版(**會跳 UAC**):`powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\Run-Tests-Elevated.ps1 -Path tests\Smoke.Tests.ps1`
+- Expected: Smoke 3 項 PASS(`_elevated-results.txt` 內含 Pester Detailed 輸出)。
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 6: Commit**
 
 ```bash
-git add tests/_TestPrereqs.ps1 tests/Run-Tests.ps1 tests/Smoke.Tests.ps1
-git commit -m "test: add Pester test harness and prereq checks"
+git add tests/_TestPrereqs.ps1 tests/Invoke-Pester51.ps1 tests/Run-Tests-Elevated.ps1 tests/Smoke.Tests.ps1
+git commit -m "test: add Pester v5 harness with self-elevating runner"
 ```
 
 ---
@@ -123,7 +168,7 @@ Describe 'AutoSSL.Common' {
 
 - [ ] **Step 2: 執行確認失敗**
 
-Run: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\Run-Tests.ps1 -Path tests\AutoSSL.Common.Tests.ps1`
+Run: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\Invoke-Pester51.ps1 -Path tests\AutoSSL.Common.Tests.ps1`
 Expected: FAIL(模組/函式不存在)。
 
 - [ ] **Step 3: 實作模組**
@@ -197,7 +242,7 @@ Describe 'Build-WacsArguments' {
 
 - [ ] **Step 2: 執行確認失敗**
 
-Run: `...Run-Tests.ps1 -Path tests\AutoSSL.Engine.Args.Tests.ps1` → FAIL。
+Run: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\Invoke-Pester51.ps1 -Path tests\AutoSSL.Engine.Args.Tests.ps1` → FAIL。
 
 - [ ] **Step 3: 實作**
 
@@ -569,7 +614,7 @@ Describe 'Get-WinAcme' {
 
 - [ ] **Step 3: 執行確認通過**
 
-Run: `...Run-Tests.ps1 -Path tests\Get-WinAcme.Tests.ps1`
+Run: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\Invoke-Pester51.ps1 -Path tests\Get-WinAcme.Tests.ps1`
 Expected: PASS(需網路)。
 
 - [ ] **Step 4: Commit**
@@ -928,7 +973,7 @@ git commit -m "feat: add Inno Setup packaging"
 
 - [ ] **Step 3: 寫 README**
 
-`README.md`:專案總覽、建置步驟(`tools\Get-WinAcme.ps1` → `installer\Build-Installer.ps1`)、測試步驟(`tests\Run-Tests.ps1`,需管理員)、目錄結構、授權(win-acme Apache-2.0)。
+`README.md`:專案總覽、建置步驟(`tools\Get-WinAcme.ps1` → `installer\Build-Installer.ps1`)、測試步驟(不需提權用 `tests\Invoke-Pester51.ps1`、需提權用 `tests\Run-Tests-Elevated.ps1`,均在 PS5.1)、目錄結構、授權(win-acme Apache-2.0)。
 
 - [ ] **Step 4: Commit**
 

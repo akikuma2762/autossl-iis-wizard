@@ -15,5 +15,6 @@ installer/Output/
 
 # Temp / test artifacts
 tests/tmp/
+tests/_elevated-results.txt
 *.pfx
 *.cer
