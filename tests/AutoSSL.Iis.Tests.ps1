@@ -1,7 +1,9 @@
-﻿Import-Module "$PSScriptRoot\..\src\AutoSSL.Iis.psm1" -Force
-. "$PSScriptRoot\_TestSite.ps1"
-Describe 'AutoSSL.Iis' {
-    BeforeAll { $script:site = New-AutoSSLTestSite }
+﻿Describe 'AutoSSL.Iis' {
+    BeforeAll {
+        Import-Module "$PSScriptRoot\..\src\AutoSSL.Iis.psm1" -Force
+        . "$PSScriptRoot\_TestSite.ps1"
+        $script:site = New-AutoSSLTestSite
+    }
     AfterAll  { Remove-AutoSSLTestSite }
     It '列出的站台包含測試站台且欄位齊全' {
         $sites = Get-AutoSSLSites
