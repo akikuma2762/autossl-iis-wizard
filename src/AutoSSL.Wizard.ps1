@@ -29,7 +29,7 @@ function Show-Step($n) {
     $ui.Step1.Visibility = if ($n -eq 1) {'Visible'} else {'Collapsed'}
     $ui.Step2.Visibility = if ($n -eq 2) {'Visible'} else {'Collapsed'}
     $ui.Step3.Visibility = if ($n -eq 3) {'Visible'} else {'Collapsed'}
-    $ui.BackBtn.IsEnabled = ($n -gt 1)
+    $ui.BackBtn.IsEnabled = ($n -eq 2)
     $ui.NextBtn.Content = if ($n -eq 2) {'開始簽發'} elseif ($n -eq 3) {'完成'} else {'下一步'}
     $script:step = $n
 }

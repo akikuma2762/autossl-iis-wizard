@@ -7,7 +7,11 @@ if /I "%~1"=="/validate" set "EXTRA=-ValidateXaml"
 
 net session >nul 2>&1
 if %errorlevel% NEQ 0 (
-  "%PS%" -NoProfile -ExecutionPolicy Bypass -Command "Start-Process -FilePath '%PS%' -Verb RunAs -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-STA','-File','%WIZ%','%EXTRA%'"
+  if "%~1"=="" (
+    "%PS%" -NoProfile -ExecutionPolicy Bypass -Command "Start-Process -FilePath '%~f0' -Verb RunAs"
+  ) else (
+    "%PS%" -NoProfile -ExecutionPolicy Bypass -Command "Start-Process -FilePath '%~f0' -ArgumentList '%*' -Verb RunAs"
+  )
   goto :eof
 )
 "%PS%" -NoProfile -ExecutionPolicy Bypass -STA -File "%WIZ%" %EXTRA%
