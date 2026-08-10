@@ -1,0 +1,45 @@
+﻿<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="AutoSSL for IIS — 憑證自動更新精靈" Height="520" Width="640"
+        WindowStartupLocation="CenterScreen">
+  <Grid Margin="16">
+    <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+
+    <!-- Step 1: 選站台 -->
+    <StackPanel x:Name="Step1" Grid.Row="0">
+      <TextBlock Text="步驟 1／3：選擇 IIS 站台" FontSize="18" FontWeight="Bold" Margin="0,0,0,8"/>
+      <DataGrid x:Name="SitesGrid" AutoGenerateColumns="False" IsReadOnly="True" Height="360" SelectionMode="Single">
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="站台" Binding="{Binding Name}" Width="160"/>
+          <DataGridTextColumn Header="繫結" Binding="{Binding BindingsText}" Width="220"/>
+          <DataGridTextColumn Header="憑證狀態" Binding="{Binding CertStatus}" Width="90"/>
+          <DataGridTextColumn Header="到期" Binding="{Binding CertNotAfter}" Width="120"/>
+        </DataGrid.Columns>
+      </DataGrid>
+    </StackPanel>
+
+    <!-- Step 2: 填資料 -->
+    <StackPanel x:Name="Step2" Grid.Row="0" Visibility="Collapsed">
+      <TextBlock Text="步驟 2／3：憑證資訊" FontSize="18" FontWeight="Bold" Margin="0,0,0,8"/>
+      <TextBlock Text="網域(多個以逗號分隔):"/>
+      <TextBox x:Name="HostsBox" Margin="0,4,0,12"/>
+      <TextBlock Text="聯絡 Email:"/>
+      <TextBox x:Name="EmailBox" Margin="0,4,0,12"/>
+      <CheckBox x:Name="TosCheck" Content="我同意 Let's Encrypt 服務條款"/>
+      <TextBlock x:Name="ValidationMsg" Foreground="Red" Margin="0,8,0,0"/>
+    </StackPanel>
+
+    <!-- Step 3: 執行/結果 -->
+    <StackPanel x:Name="Step3" Grid.Row="0" Visibility="Collapsed">
+      <TextBlock Text="步驟 3／3：執行" FontSize="18" FontWeight="Bold" Margin="0,0,0,8"/>
+      <TextBox x:Name="LogBox" Height="380" IsReadOnly="True" VerticalScrollBarVisibility="Auto"
+               TextWrapping="Wrap" FontFamily="Consolas"/>
+    </StackPanel>
+
+    <!-- 導覽列 -->
+    <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+      <Button x:Name="BackBtn"  Content="上一步" Width="90" Margin="0,0,8,0" IsEnabled="False"/>
+      <Button x:Name="NextBtn"  Content="下一步" Width="90"/>
+    </StackPanel>
+  </Grid>
+</Window>
