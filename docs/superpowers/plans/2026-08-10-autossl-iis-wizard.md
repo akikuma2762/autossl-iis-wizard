@@ -17,6 +17,8 @@
 - **引擎**：win-acme(Apache-2.0,可散布);預設 **HTTP-01** 驗證;`--installation iis --store certificatestore`。
 - **交付語言**：所有使用者可見文字與文件用**繁體中文**。
 - **測試模式**:本機測試一律用 `-Mock`(自簽憑證),不對真實 Let's Encrypt 簽發。
+- **檔案編碼(關鍵)**:所有含中文字串的 `.ps1`/`.psm1`/`.cmd` 檔**必須存成 UTF-8 with BOM**。Windows PowerShell 5.1 無 BOM 時會以系統 Big5 codepage 誤讀繁中,導致剖析錯誤(未結束字串/缺右大括號)。純 ASCII 檔可無 BOM。
+- **Pester 版本**:一律鎖定 **v5**(`-MinimumVersion 5.0.0 -MaximumVersion 5.99.99`)。PSGallery 已有 v6,其 `-Output Detailed` 參數在 v6 會拋 `AmbiguousParameter`。首次安裝前若無 NuGet provider,先 `Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force -Scope CurrentUser`(免管理員)。
 - **測試執行環境**:所有測試在 **Windows PowerShell 5.1**(`powershell.exe`)執行,非 PS7(WebAdministration 僅 5.1 可用)。執行器 `tests\Invoke-Pester51.ps1` 會在 PS7 下自我轉呼 5.1。
 - **測試提權對應**:**不需提權**的測試(`AutoSSL.Common.Tests.ps1`、`AutoSSL.Engine.Args.Tests.ps1`、`Get-WinAcme.Tests.ps1`、`AutoSSL.Wizard.Xaml.Tests.ps1`)用 `Invoke-Pester51.ps1`;**需提權**的測試(`AutoSSL.Iis*.Tests.ps1`、`AutoSSL.Engine.Mock.Tests.ps1`、精靈模擬冒煙、安裝包靜默安裝冒煙)用 `Run-Tests-Elevated.ps1`(會跳 UAC,由使用者核准)。
 - **範圍外(不得實作)**:DNS-01、萬用字元、非 IIS、商業/內部 CA、集中管理儀表板。
