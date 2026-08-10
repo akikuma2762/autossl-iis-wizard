@@ -19,6 +19,17 @@
     return $wacs
 }
 
+function Get-AutoSSLEnginePath {
+    param([string]$BasePath = $PSScriptRoot)
+    $candidates = @(
+        (Join-Path $BasePath 'engine\wacs.exe'),      # 安裝佈局:{app}\engine\wacs.exe
+        (Join-Path $BasePath '..\engine\wacs.exe')    # 開發樹:src\..\engine\wacs.exe
+    )
+    $found = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+    if ($found) { return $found }
+    return $candidates[0]   # 都不存在時回傳安裝佈局路徑,讓錯誤訊息合理
+}
+
 function Register-AutoSSLRenewTask {
     param([string]$EnginePath,[switch]$Mock)
     $name = 'AutoSSL-Renew'
@@ -43,8 +54,9 @@ function Invoke-AutoSSLIssuance {
         [Parameter(Mandatory)][string]$Email,
         [switch]$AcceptTos,
         [switch]$Mock,
-        [string]$EnginePath = (Join-Path $PSScriptRoot '..\engine\wacs.exe')
+        [string]$EnginePath
     )
+    if (-not $EnginePath) { $EnginePath = Get-AutoSSLEnginePath -BasePath $PSScriptRoot }
     $clean = @($Hosts | Where-Object { $_ -and $_.Trim() } | ForEach-Object { $_.Trim() })
     if ($Mock) {
         Write-AutoSSLLog -Message "模擬簽發:$($clean -join ',')" -Level Info | Out-Null
@@ -66,4 +78,4 @@ function Invoke-AutoSSLIssuance {
         Success=$ok; Thumbprint=($ci.Thumbprint); NotAfter=($ci.NotAfter); Mock=$false; Log=(Get-AutoSSLLog)
     }
 }
-Export-ModuleMember -Function Build-WacsArguments,Invoke-AutoSSLIssuance,Register-AutoSSLRenewTask
+Export-ModuleMember -Function Build-WacsArguments,Invoke-AutoSSLIssuance,Register-AutoSSLRenewTask,Get-AutoSSLEnginePath
