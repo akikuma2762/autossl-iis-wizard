@@ -62,13 +62,12 @@ setup.exe (Inno Setup 封裝)
 ```
 wacs.exe --target iis --siteid <ID> --host <domains> ^
          --emailaddress <email> --accepttos ^
-         --installation iis --store certificatestore ^
-         --notaskscheduler:false
+         --installation iis --store certificatestore
 ```
 - `--target iis --siteid`：以 IIS 站台為憑證來源。
 - HTTP-01 驗證用 win-acme 預設(selfhosting/filesystem，自動處理 `/.well-known/acme-challenge`)。
 - `--installation iis`：把憑證安裝並繫結到 IIS。
-- win-acme 首次執行會建立排程工作(每日檢查、到期前自動續期並重繫結)。
+- **排程工作**：win-acme 於非互動模式首次成功執行後會自動建立每日續期排程工作。實作時依所打包的 win-acme 版本文件核對確切參數；若該版本需明確旗標才建立排程，於轉接器補上(不寫死可能過時的旗標)。
 
 **驗證方式**：預設 **HTTP-01**(零設定，需該站台 80 埠對外可達)。DNS-01 / 萬用字元列為未來延伸(見 §10)。
 
