@@ -31,4 +31,25 @@ function Get-AutoSSLSites {
         }
     }
 }
-Export-ModuleMember -Function Get-AutoSSLSites,Get-SiteCertInfo
+function Set-SiteHttpsBinding {
+    param(
+        [Parameter(Mandatory)][string]$SiteName,
+        [Parameter(Mandatory)][string]$HostHeader,
+        [Parameter(Mandatory)][string]$Thumbprint,
+        [int]$Port = 443
+    )
+    Import-Module WebAdministration -ErrorAction Stop
+    $existing = Get-WebBinding -Name $SiteName -Protocol https -Port $Port -HostHeader $HostHeader -ErrorAction SilentlyContinue
+    if (-not $existing) {
+        New-WebBinding -Name $SiteName -Protocol https -Port $Port -HostHeader $HostHeader -SslFlags 1 | Out-Null
+    }
+    # 以 netsh 綁定憑證到 SNI hostname:port(SslFlags=1 用 hostnameport)
+    $appid = '{00000000-0000-0000-0000-000000000000}'
+    $store = 'My'
+    & netsh http delete sslcert hostnameport="$HostHeader`:$Port" 2>$null | Out-Null
+    $out = & netsh http add sslcert hostnameport="$HostHeader`:$Port" certhash=$Thumbprint appid="$appid" certstorename=$store
+    if ($LASTEXITCODE -ne 0) { throw "netsh 綁定憑證失敗: $out" }
+    return $true
+}
+
+Export-ModuleMember -Function Get-AutoSSLSites,Get-SiteCertInfo,Set-SiteHttpsBinding
