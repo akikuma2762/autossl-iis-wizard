@@ -17,6 +17,11 @@ foreach ($n in $named) {
 }
 if ($ValidateXaml) { Write-Host 'XAML 驗證通過'; exit 0 }
 
+if (-not (Test-IsAdmin)) {
+    [Windows.MessageBox]::Show('請以系統管理員身分執行此精靈(需要操作 IIS 站台與憑證)。','AutoSSL for IIS','OK','Warning') | Out-Null
+    exit 1
+}
+
 $script:step = 1
 $script:selectedSite = $null
 
