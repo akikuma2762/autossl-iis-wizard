@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全性弱點回報 (Security)
+    url: https://github.com/akikuma2762/autossl-iis-wizard/security/advisories/new
+    about: 本專案處理憑證與提權。請勿在公開 issue 張貼可利用的弱點細節,改用此私密管道回報。
