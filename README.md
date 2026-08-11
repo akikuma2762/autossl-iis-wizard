@@ -18,7 +18,7 @@
 - 3 步驟精靈：選擇 IIS 站台 → 填寫網域(可多個)/聯絡 Email/勾選 Let's Encrypt 服務條款 → 一鍵簽發並自動繫結到站台的 443。
 - 內建 win-acme 引擎，預設以 HTTP-01 方式驗證網域。
 - 簽發成功後自動建立每日執行的 Windows 工作排程 `AutoSSL-Renew`(每日 03:00 執行 `wacs.exe --renew --verbose`)，到期前約 30 天內自動換發並更新 IIS 繫結。
-- 啟動器(`AutoSSL.cmd`)自動偵測並以 UAC 提權，全程在 Windows PowerShell 5.1 的 STA 模式下執行，以相容 `WebAdministration` 與 WPF(`PresentationFramework`)模組。
+- 開始功能表捷徑透過 `AutoSSL.vbs`(以 wscript 無視窗執行)ShellExecute PowerShell，以**隱藏主控台 + UAC 提權**方式啟動精靈 —— 全程不會出現 cmd/主控台視窗,只有 UAC 與 GUI。精靈在 Windows PowerShell 5.1 的 STA 模式下執行,以相容 `WebAdministration` 與 WPF(`PresentationFramework`)模組。另附 `AutoSSL.cmd` 作為命令列/`/validate` 用途的替代啟動器。
 
 ## 目錄結構
 
@@ -30,7 +30,8 @@ autossl-iis-wizard/
 │   ├── AutoSSL.Engine.psm1        # win-acme 參數組建、簽發流程、續期排程註冊
 │   ├── AutoSSL.Window.xaml        # 精靈 UI(3 步驟畫面)
 │   ├── AutoSSL.Wizard.ps1         # 精靈進入點(載入模組、繫結 UI 事件)
-│   └── AutoSSL.cmd                # 開始功能表捷徑實際呼叫的啟動器(偵測/UAC 提權 + PS 5.1 STA)
+│   ├── AutoSSL.vbs                # 開始功能表捷徑啟動器(wscript 無視窗 → 隱藏+UAC 提權跑精靈,無 cmd 視窗)
+│   └── AutoSSL.cmd                # 命令列/`/validate` 用的替代啟動器(PS 5.1 STA + UAC)
 ├── engine/                    # 內建 win-acme；由 tools\Get-WinAcme.ps1 於建置時產生，未進版控
 ├── installer/
 │   ├── AutoSSL.iss                # Inno Setup 封裝腳本
