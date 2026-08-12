@@ -1,6 +1,6 @@
 ﻿[Setup]
 AppName=AutoSSL for IIS — 憑證自動更新精靈
-AppVersion=1.0.1
+AppVersion=1.0.2
 DefaultDirName={autopf}\AutoSSL-IIS
 DefaultGroupName=AutoSSL for IIS
 DisableProgramGroupPage=yes
