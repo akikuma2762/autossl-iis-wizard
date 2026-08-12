@@ -6,7 +6,7 @@
 
 本專案由三層組成：
 
-- **引擎層**(`engine\`，建置時產生，未進版控)：內嵌 [win-acme](https://github.com/win-acme/win-acme)(`wacs.exe`)。實際的憑證簽發、驗證(HTTP-01)、IIS 繫結、續期排程建立，皆由它完成。
+- **引擎層**(`engine\`，建置時產生，未進版控)：內嵌 [win-acme](https://github.com/win-acme/win-acme)(`wacs.exe`)。實際的憑證簽發、驗證(HTTP-01)、IIS 繫結，皆由它完成。續期**排程**則由精靈自行建立(呼叫時帶 `--notaskscheduler` 抑制 win-acme 自建的那份)，以確保系統上只有一個續期工作。
 - **核心與精靈層**(`src\`)：PowerShell 模組(站台列舉、憑證資訊、HTTPS 繫結、win-acme 參數組建與呼叫、續期排程註冊)，以及一個 WPF 撰寫的 3 步驟精靈 UI。
 - **封裝層**(`installer\`)：以 Inno Setup 把上述兩層打包成單一 `AutoSSL-Setup.exe` 安裝檔。
 

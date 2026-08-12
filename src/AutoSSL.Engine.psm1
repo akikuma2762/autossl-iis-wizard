@@ -8,12 +8,13 @@
     $clean = @($Hosts | Where-Object { $_ -and $_.Trim() } | ForEach-Object { $_.Trim() })
     if ($clean.Count -eq 0) { throw '至少需要一個網域(Hosts)。' }
     $wacs = @(
-        '--target','iis',
+        '--source','iis',                # win-acme 2.1 起 --target 更名為 --source(舊名仍收但已淘汰)
         '--siteid',"$SiteId",
         '--host',($clean -join ','),
         '--emailaddress',$Email,
         '--installation','iis',
-        '--store','certificatestore'
+        '--store','certificatestore',
+        '--notaskscheduler'              # 續期排程由 Register-AutoSSLRenewTask 建立,避免兩份重複的工作
     )
     if ($AcceptTos) { $wacs += '--accepttos' }
     return $wacs
