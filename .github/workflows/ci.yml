@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [ master ]
+  push:
+    branches: [ master ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Pester + PSScriptAnalyzer (Windows)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install IIS + scripting tools (WebAdministration)
+        shell: powershell
+        run: |
+          Install-WindowsFeature -Name Web-Server, Web-Scripting-Tools -IncludeManagementTools
+          Start-Service W3SVC -ErrorAction SilentlyContinue
+
+      - name: Install Pester v5 and PSScriptAnalyzer
+        shell: powershell
+        run: |
+          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+          Install-Module Pester -MinimumVersion 5.0.0 -MaximumVersion 5.99.99 -Force -Scope CurrentUser -SkipPublisherCheck
+          Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
+
+      - name: Pester (full suite; runner is admin; skips network download test)
+        shell: powershell
+        run: |
+          Import-Module Pester -MinimumVersion 5.0.0 -MaximumVersion 5.99.99 -Force
+          $files = Get-ChildItem tests -Filter *.Tests.ps1 | Where-Object Name -ne 'Get-WinAcme.Tests.ps1'
+          $result = Invoke-Pester -Path $files.FullName -Output Detailed -PassThru
+          if ($result.FailedCount -gt 0) { throw "$($result.FailedCount) 個測試失敗" }
+
+      - name: PSScriptAnalyzer (fail on Error)
+        if: always()
+        shell: powershell
+        run: |
+          # Invoke-ScriptAnalyzer -Path 只接受單一路徑,逐目錄跑再彙整
+          $issues = foreach ($p in 'src', 'tools', 'tests') {
+            Invoke-ScriptAnalyzer -Path $p -Recurse -Severity Warning, Error
+          }
+          $issues | Sort-Object Severity, ScriptName |
+            Format-Table Severity, ScriptName, Line, RuleName -AutoSize | Out-String | Write-Host
+          $errors = @($issues | Where-Object Severity -eq 'Error')
+          if ($errors.Count -gt 0) { throw "PSScriptAnalyzer 發現 $($errors.Count) 個 Error" }

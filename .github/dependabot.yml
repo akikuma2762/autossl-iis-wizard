@@ -1,0 +1,9 @@
+version: 2
+updates:
+  # 讓 Dependabot 每週檢查並更新 workflow 用到的 GitHub Actions 版本
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
