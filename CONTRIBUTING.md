@@ -27,7 +27,7 @@
    ```
 6. 回到 GitHub,從你的分支 **開 Pull Request** 到 `akikuma2762/autossl-iis-wizard` 的 `master`。填好 PR 範本。
 
-送出後維護者會審核。`master` 有分支保護:**必須通過審核才能合併**,無法直接推送。
+送出後維護者會審核。`master` 有分支保護:**必須通過 CI 檢查才能合併**,無法直接推送。
 
 ### 保持你的 fork 最新
 ```bash
@@ -78,9 +78,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File installer\Build-Installer.ps
 
 ## 審核與合併
 
-- 每個 PR 會透過 `CODEOWNERS` 自動點名維護者審核。
-- 需通過審核(至少 1 個 approve)、解決所有對話,才能合併。
-- 若有設定 CI 狀態檢查,也需全部通過。
+- 每個 PR 會透過 `CODEOWNERS` 自動點名維護者審核。此審核屬**參考性質,不阻擋合併**。
+- 合併的**硬性條件**(分支保護強制):
+  - CI 狀態檢查 `Pester + PSScriptAnalyzer (Windows)` 通過。
+  - 所有 PR 對話(review threads)皆已解決。
+  - 分支已與 `master` 同步(落後時需先按 **Update branch**)。
+- `master` 禁止直接推送,也禁止 force push 與刪除。
 
 ## 回報問題 / 安全性
 
